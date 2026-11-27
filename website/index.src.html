@@ -1,0 +1,534 @@
+<title>BirlikCraft Mobile</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="BirlikCraft Mobile: BirlikCraft sunucusu için Android Minecraft Java başlatıcısı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a fixed real-time voxel world behind a scroll story; the camera flies a path as the reader scrolls, text sits on smoked-glass panels. */
+@font-face{font-family:"MC Ten";src:url(data:font/ttf;base64,__MCFONT__) format("truetype");font-display:swap}
+:root{
+  color-scheme:dark;
+  --night:#0d0b12;        /* deep dusk ground */
+  --smoke:rgba(16,14,22,.72); /* glass panel */
+  --line:rgba(242,203,90,.28);
+  --gold:#f2cb5a;          /* logo gold, highlight */
+  --gold-deep:#d4a33b;
+  --bronze:#9a6a22;
+  --ink:#f4efe4;           /* warm white text */
+  --muted:#b9b0a0;
+  --plum:#5b3a78;          /* sky accent */
+  --f-brand:"MC Ten","Bricolage Grotesque",system-ui,sans-serif;
+  --f-head:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --step-0:clamp(1rem,.95rem + .25vw,1.125rem);
+  --step-1:clamp(1.25rem,1.1rem + .6vw,1.6rem);
+  --step-2:clamp(1.7rem,1.3rem + 1.6vw,2.6rem);
+  --step-3:clamp(2.4rem,1.6rem + 3.6vw,5rem);
+}
+html{background:var(--night)}
+h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0}
+body{background:var(--night);color:var(--ink);font-family:var(--f-body);font-size:var(--step-0);line-height:1.6;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:rgba(13,11,18,.85)}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#veil{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 45%,rgba(8,6,12,.55) 100%)}
+#shade{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(10,8,16,.78) 0%,rgba(10,8,16,.45) 38%,rgba(10,8,16,0) 62%);transition:opacity .4s}
+@media (max-width:700px){#shade{background:linear-gradient(rgba(10,8,16,.35),rgba(10,8,16,.7) 30%,rgba(10,8,16,.55) 70%,rgba(10,8,16,.2))}}
+#curtain{position:fixed;inset:0;z-index:40;background:var(--night);pointer-events:none;transition:opacity 1.6s ease}
+#curtain.off{opacity:0}
+main{position:relative;z-index:2;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
+
+/* header */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:linear-gradient(rgba(13,11,18,.8),rgba(13,11,18,0))}
+.bar{display:flex;align-items:center;gap:18px;padding-block:14px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand img{width:38px;height:38px}
+.brand span{font-family:var(--f-brand);color:var(--gold);font-size:1.15rem;letter-spacing:.08em}
+nav{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+nav a{text-decoration:none;font-size:.92rem;color:var(--muted);padding:8px 12px;border-radius:10px}
+nav a:hover{color:var(--ink)}
+@media (max-width:640px){nav a.hide-s{display:none}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;font:600 1rem var(--f-body);text-decoration:none;border-radius:14px;padding:14px 22px;border:2px solid transparent;cursor:pointer}
+.btn-gold{color:#2e1600;background:linear-gradient(180deg,var(--gold),var(--gold-deep) 62%,var(--bronze));border-color:#3e2a0a;box-shadow:0 8px 30px rgba(212,163,59,.35),inset 0 2px 0 rgba(255,255,255,.35)}
+.btn-gold:hover{filter:brightness(1.08)}
+.btn-ghost{color:var(--ink);background:rgba(16,14,22,.55);border-color:var(--line);backdrop-filter:blur(8px)}
+.btn-ghost:hover{border-color:var(--gold)}
+nav .btn{padding:9px 14px;font-size:.92rem;border-radius:11px}
+
+/* sections */
+section{padding-block:clamp(80px,14vh,160px)}
+.hero{position:relative;min-height:calc(92svh - 70px);display:flex;align-items:center;padding-block:40px 80px}
+.hero-inner{max-width:640px}
+.kicker{font:600 .78rem var(--f-body);letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
+.wordmark{font-family:var(--f-brand);font-size:clamp(2.6rem,1.6rem + 4.6vw,5.6rem);line-height:1;color:var(--gold);letter-spacing:.04em;text-shadow:0 4px 0 #6b4512,0 14px 40px rgba(0,0,0,.6);margin:14px 0 6px}
+.wordmark small{display:block;font-size:.42em;letter-spacing:.42em;color:var(--ink);text-shadow:0 3px 18px rgba(0,0,0,.8);margin-top:12px}
+h1.thesis{font:800 var(--step-2)/1.1 var(--f-head);text-wrap:balance;margin:26px 0 12px;text-shadow:0 4px 24px rgba(0,0,0,.7)}
+h1.thesis em{font-style:normal;color:var(--gold)}
+.lede{color:#e6ddcc;max-width:52ch;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.ipchip{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:10px 14px;border-radius:12px;background:var(--smoke);border:1px solid var(--line);font:600 .95rem var(--f-body);backdrop-filter:blur(8px)}
+.ipchip code{font-family:ui-monospace,Menlo,monospace;color:var(--gold);user-select:all}
+.ipchip button{font:600 .8rem var(--f-body);color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+.scrollhint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:.75rem;letter-spacing:.3em;color:var(--muted);text-transform:uppercase}
+
+.panel{background:var(--smoke);border:1px solid var(--line);border-radius:22px;padding:clamp(22px,3vw,40px);backdrop-filter:blur(10px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+h2{font:800 var(--step-2)/1.12 var(--f-head);text-wrap:balance;margin:10px 0 14px}
+h2 em{font-style:normal;color:var(--gold)}
+p.body{color:#ddd4c3;max-width:58ch}
+
+/* launcher section */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,60px);align-items:center}
+@media (max-width:900px){.split{grid-template-columns:1fr}.phone{transform:none}}
+.steps{list-style:none;margin-top:22px;display:grid;gap:14px;padding:0}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start}
+.steps b{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(var(--gold),var(--bronze));color:#2e1600;font:800 .95rem var(--f-head)}
+.steps span{color:#ddd4c3}
+.steps strong{color:var(--ink);display:block}
+
+.phone{position:relative;width:100%;max-width:640px;aspect-ratio:2.05;margin-inline:auto;border-radius:clamp(26px,4vw,46px);background:#0a0a0c;padding:clamp(10px,1.4vw,18px);box-shadow:0 40px 120px rgba(0,0,0,.7),0 0 0 2px #2a2a2e inset,0 0 70px rgba(212,163,59,.22);transform:perspective(1600px) rotateY(-8deg) rotateX(3deg)}
+.screen{position:relative;width:100%;height:100%;border-radius:clamp(18px,3vw,30px);overflow:hidden;container-type:inline-size;background:#2a1d2e url(assets/castle.jpg) center/cover}
+.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,14,.8),rgba(10,10,14,.35))}
+.scr{position:absolute;font-size:2.2cqw;line-height:1.25}
+.scr.top{left:3cqw;right:3cqw;top:2.5cqw;display:flex;align-items:center;gap:1.4cqw}
+.scr.top img{width:5cqw;height:5cqw}
+.scr.top .n{font-family:var(--f-brand);color:var(--gold);font-size:2.8cqw;letter-spacing:.06em}
+.scr.top .u{margin-left:auto;padding:.6cqw 1.6cqw;border-radius:3cqw;border:1px solid var(--bronze);background:rgba(30,32,38,.8);font-size:1.9cqw}
+.scr.wel{left:4cqw;top:12cqw;font-size:1.6cqw;letter-spacing:.3em;color:#ddd}
+.scr.name{left:4cqw;top:14.6cqw;font-family:var(--f-brand);color:var(--gold);font-size:6cqw}
+.scard{position:absolute;background:rgba(30,32,38,.78);border:1px solid rgba(212,163,59,.55);border-radius:2cqw;padding:1.4cqw 1.8cqw;font-size:1.9cqw}
+.scard b{display:block;font-size:2.2cqw}
+.scard i{font-style:normal;color:var(--gold)}
+.scard small{color:#bbb;font-size:1.5cqw}
+.seg{position:absolute;left:4cqw;bottom:3cqw;display:flex;gap:.4cqw;padding:.5cqw;border-radius:1.6cqw;background:rgba(0,0,0,.55);border:1px solid #3e2a0a;font-size:1.9cqw}
+.seg span{padding:1cqw 2.2cqw;border-radius:1.2cqw;color:#aaa}
+.seg .on{background:linear-gradient(var(--gold),var(--gold-deep));color:#3b1a00;font-weight:700}
+.play{position:absolute;right:4cqw;bottom:2.6cqw;width:36cqw;height:8cqw}
+.play .btnp{position:absolute;inset:0;display:grid;place-items:center;border-radius:1.8cqw;border:2px solid #3e2a0a;background:linear-gradient(var(--gold),var(--gold-deep) 60%,var(--bronze));color:#3b1a00;font-family:var(--f-brand);font-size:3.6cqw;letter-spacing:.1em;transition:opacity .3s}
+.play .prog{position:absolute;inset:0;opacity:0;transition:opacity .3s;display:flex;flex-direction:column;justify-content:center;gap:.8cqw}
+.play .prog p{text-align:center;color:var(--gold);font-weight:700;font-size:1.9cqw;letter-spacing:.06em}
+.play .prog canvas{width:100%;height:3.4cqw;display:block}
+.play.loading .btnp{opacity:0}.play.loading .prog{opacity:1}
+
+/* features */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;margin-top:34px}
+.feat{background:var(--smoke);border:1px solid var(--line);border-radius:20px;padding:26px;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:10px;min-width:0}
+.feat svg{width:40px;height:40px;color:var(--gold)}
+.feat h3{font:700 var(--step-1)/1.2 var(--f-head);color:var(--ink)}
+.feat p{color:#cfc6b4;font-size:.95rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.chips span{font-size:.75rem;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--gold)}
+
+/* spec strip */
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0;margin-top:40px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--smoke);backdrop-filter:blur(10px)}
+.spec div{padding:22px 24px;border-right:1px solid var(--line)}
+.spec div:last-child{border-right:0}
+.spec dt{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.spec dd{font:700 var(--step-1) var(--f-head);color:var(--ink);margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* outro */
+.outro{text-align:center;padding-block:clamp(120px,20vh,220px) 60px}
+.outro img{width:clamp(110px,16vw,170px);filter:drop-shadow(0 0 40px rgba(242,203,90,.5))}
+.outro h2{font-size:var(--step-3);margin-top:18px}
+.outro .cta{justify-content:center}
+.outro .wrap{background:radial-gradient(ellipse 60% 62% at 50% 55%,rgba(10,8,16,.78),rgba(10,8,16,.5) 55%,rgba(10,8,16,0) 100%);padding-block:40px}
+.outro p.body{text-shadow:0 2px 12px rgba(0,0,0,.9)}
+.outro .ipchip{margin-inline:auto}
+footer{position:relative;z-index:2;padding-block:28px;color:var(--muted);font-size:.82rem;border-top:1px solid rgba(242,203,90,.12);background:rgba(13,11,18,.7)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;transition:.3s;z-index:50;background:#1c1824;border:1px solid var(--gold);color:var(--ink);padding:10px 18px;border-radius:12px;font-weight:600}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.reveal{transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.reveal.pre{transform:translateY(28px)}
+@media (prefers-reduced-motion:reduce){.reveal,.reveal.pre{transform:none;transition:none}#curtain{transition:none}.phone{transform:none}}
+</style>
+
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="veil"></div>
+<div id="shade"></div>
+<div id="curtain"></div>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt=""><span>BIRLIKCRAFT</span></a>
+    <nav aria-label="Ana menü">
+      <a class="hide-s" href="#baslatici">Başlatıcı</a>
+      <a class="hide-s" href="#ozellikler">Özellikler</a>
+      <a class="btn btn-gold" href="#indir">İndir</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap" style="width:100%">
+      <div class="hero-inner">
+        <div class="kicker">Android için resmi başlatıcı</div>
+        <div class="wordmark">BIRLIKCRAFT<small>MOBILE</small></div>
+        <h1 class="thesis">Minecraft Java, <em>artık cebinde.</em></h1>
+        <p class="lede">Gerçek Minecraft Java 26.2, telefonunda. Tek dokunuşla BirlikCraft sunucusuna bağlan; modlar, ayarlar ve güncellemeler senin yerine hazırlanır.</p>
+        <div class="cta">
+          <a class="btn btn-gold dl" href="#indir">APK'yı indir</a>
+          <a class="btn btn-ghost" href="https://discord.gg/birlikcraft" target="_blank" rel="noopener">Discord'a katıl</a>
+        </div>
+        <div class="ipchip">Sunucu <code>oyna.birlikcraft.com</code><button type="button" class="copy">Kopyala</button></div>
+      </div>
+    </div>
+    <div class="scrollhint" aria-hidden="true">Kaydır</div>
+  </section>
+
+  <section id="baslatici">
+    <div class="wrap split">
+      <div class="panel reveal">
+        <div class="kicker">Başlatıcı</div>
+        <h2>Oyna'ya bas, <em>gerisini bize bırak.</em></h2>
+        <p class="body">BirlikCraft Mobile sunucumuz için baştan tasarlandı. Sürüm seçmek, mod aramak ya da ayar kurcalamak yok.</p>
+        <ol class="steps">
+          <li><b>1</b><span><strong>Hesabınla giriş yap</strong>Sitedeki BirlikCraft hesabın yeterli.</span></li>
+          <li><b>2</b><span><strong>Sürüm kendiliğinden kurulur</strong>Fabric, Java 25 ve performans modları ilk açılışta iner.</span></li>
+          <li><b>3</b><span><strong>Doğrudan sunucudasın</strong>Oyun açılır açılmaz oyna.birlikcraft.com'a bağlanır.</span></li>
+        </ol>
+      </div>
+      <div class="reveal">
+        <div class="phone" role="img" aria-label="BirlikCraft Mobile ana ekranı: hoş geldin mesajı, sunucu kartı, paket kartları ve OYNA butonu">
+          <div class="screen">
+            <div class="scr top"><img src="assets/logo.png" alt=""><span class="n">BIRLIKCRAFT</span><span class="u">Birlik</span></div>
+            <div class="scr wel">TEKRAR HOŞ GELDİN</div>
+            <div class="scr name">Birlik</div>
+            <div class="scard" style="left:4cqw;top:24cqw;width:40cqw"><b>BirlikCraft Sunucusu</b><i>oyna.birlikcraft.com</i><br><small>Kopyalamak için dokun</small></div>
+            <div class="scard" style="left:54cqw;top:12cqw;width:41cqw"><b>Kaynak Paketleri</b><small>Dokuları ve arayüzü değiştir</small></div>
+            <div class="scard" style="left:54cqw;top:22.5cqw;width:41cqw"><b>Shader Paketleri</b><small>Işıklandırma ve gölgeler</small></div>
+            <div class="seg"><span>26.3</span><span class="on">26.2</span></div>
+            <div class="play" id="play"><div class="btnp">OYNA</div><div class="prog"><p id="progLabel">Sürüm yükleniyor</p><canvas id="wave" width="600" height="56"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ozellikler">
+    <div class="wrap">
+      <div class="panel reveal" style="max-width:760px">
+        <div class="kicker">Neler var</div>
+        <h2>Telefonda <em>akıcı</em> bir Java deneyimi</h2>
+        <p class="body">Masaüstündeki Minecraft Java'yı mobilde oynatmak için gereken her şey hazır kurulu ve ayarlı geliyor.</p>
+      </div>
+      <div class="grid">
+        <article class="feat reveal">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M20 4 6 9v10c0 9 6 14 14 17 8-3 14-8 14-17V9L20 4Z"/><path d="m14 20 4 4 8-9"/></svg>
+          <h3>Güvenli giriş</h3>
+          <p>BirlikCraft hesabınla giriş yaparsın. Giriş yapmadan oyun başlamaz, hesabın başkasının elinde dolaşmaz.</p>
+        </article>
+        <article class="feat reveal">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M22 3 8 23h11l-2 14 15-21H21l1-13Z"/></svg>
+          <h3>Maksimum FPS</h3>
+          <p>Performans modları ve ayarlar en yüksek kare hızına göre hazır. Sen sadece oyna.</p>
+          <div class="chips"><span>Sodium</span><span>Lithium</span><span>FerriteCore</span><span>ModernFix</span><span>EntityCulling</span><span>ImmediatelyFast</span></div>
+        </article>
+        <article class="feat reveal">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="20" cy="22" r="7"/><path d="M20 5v5M7 22H3m34 0h-4M9 11l3 3m19-3-3 3M4 33h32"/></svg>
+          <h3>Shader ve doku paketleri</h3>
+          <p>Iris ile shader desteği. Kaynak ve shader paketlerini uygulamanın içinden, sürümüne uygun olanlar arasından indir.</p>
+          <div class="chips"><span>Iris</span><span>Modrinth</span></div>
+        </article>
+        <article class="feat reveal">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="5" y="8" width="30" height="20" rx="3"/><path d="M14 34h12M20 28v6M11 15h10M11 21h18"/></svg>
+          <h3>Tamamen Türkçe</h3>
+          <p>Başlatıcı, ayarlar ve oyun içi arayüz Türkçe. Menüler BirlikCraft'ın altın temasıyla yeniden çizildi.</p>
+        </article>
+      </div>
+      <dl class="spec reveal">
+        <div><dt>Minecraft</dt><dd>26.2</dd></div>
+        <div><dt>Mod yükleyici</dt><dd>Fabric</dd></div>
+        <div><dt>Java</dt><dd>25</dd></div>
+        <div><dt>Sunucu</dt><dd>oyna.birlikcraft.com</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="outro" id="indir">
+    <div class="wrap">
+      <img src="assets/logo.png" alt="BirlikCraft logosu">
+      <h2>Maceraya <em>katıl.</em></h2>
+      <p class="body" style="margin-inline:auto">BirlikCraft Mobile'ı indir, hesabınla giriş yap ve tek dokunuşla sunucuya bağlan.</p>
+      <div class="cta">
+        <a class="btn btn-gold dl" id="dlMain" href="#indir">APK'yı indir</a>
+        <a class="btn btn-ghost" href="https://discord.gg/birlikcraft" target="_blank" rel="noopener">Discord'a katıl</a>
+        <a class="btn btn-ghost" href="https://birlikcraft.com" target="_blank" rel="noopener">birlikcraft.com</a>
+      </div>
+      <div class="ipchip">Sunucu <code>oyna.birlikcraft.com</code><button type="button" class="copy">Kopyala</button></div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><span>© BirlikCraft · BirlikCraft Mobile</span><span>Minecraft, Mojang AB'nin ticari markasıdır. BirlikCraft, Mojang veya Microsoft ile bağlantılı değildir.</span></div></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Download link: put the APK address here when it is published. Empty = "coming soon". */
+const DOWNLOAD_URL = "";
+
+(function(){
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- small page helpers ---------- */
+const toast = (msg)=>{const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)};
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{
+  const code=b.parentElement.querySelector('code');
+  const done=()=>toast('Sunucu adresi kopyalandı');
+  try{navigator.clipboard.writeText('oyna.birlikcraft.com').then(done,()=>{selectText(code);toast('Adres seçildi, kopyalayabilirsin')})}
+  catch(e){selectText(code);toast('Adres seçildi, kopyalayabilirsin')}
+}));
+function selectText(el){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+document.querySelectorAll('.dl').forEach(a=>{
+  if(DOWNLOAD_URL){a.href=DOWNLOAD_URL;a.target='_blank';a.rel='noopener'}
+  else if(a.id==='dlMain'){a.textContent='APK çok yakında';a.addEventListener('click',e=>{e.preventDefault();toast("İndirme bağlantısı Discord'da duyurulacak")})}
+});
+/* reveal: content is visible at rest; it only slides up a little when it enters */
+if(!reduce && 'IntersectionObserver' in window){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('pre');io.unobserve(e.target)}}),{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>{const r=el.getBoundingClientRect();if(r.top>innerHeight){el.classList.add('pre');io.observe(el)}});
+}
+
+/* ---------- launcher mock: PLAY -> wave tube ---------- */
+const play=document.getElementById('play'),wave=document.getElementById('wave'),wl=document.getElementById('progLabel'),wc=wave.getContext('2d');
+let cycle=0;
+function drawWave(fill,t){
+  const W=wave.width,H=wave.height,r=H/2;wc.clearRect(0,0,W,H);
+  wc.save();wc.beginPath();wc.roundRect?wc.roundRect(2,2,W-4,H-4,r-2):wc.rect(2,2,W-4,H-4);
+  wc.fillStyle='rgba(0,0,0,.55)';wc.fill();wc.clip();
+  const x=4+fill*(W-8);const g=wc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f2cb5a');g.addColorStop(1,'#9a6a22');
+  wc.beginPath();wc.moveTo(0,H);wc.lineTo(0,0);
+  for(let y=0;y<=H;y+=2){wc.lineTo(x+5*Math.sin(y/7+t*6),y)}
+  wc.lineTo(0,H);wc.closePath();wc.fillStyle=g;wc.fill();
+  wc.fillStyle='rgba(255,255,255,.18)';wc.fillRect(0,6,x,5);wc.restore();
+  wc.strokeStyle='rgba(242,203,90,.7)';wc.lineWidth=3;wc.beginPath();wc.roundRect?wc.roundRect(2,2,W-4,H-4,r-2):wc.rect(2,2,W-4,H-4);wc.stroke();
+}
+function mockTick(t){
+  const T=8,ph=(t/1000)%T;   // 0-2 idle, 2-6 loading, 6-7.2 starting, rest idle
+  if(ph<2||ph>7.4){play.classList.remove('loading')}
+  else{play.classList.add('loading');const f=Math.min(1,(ph-2)/4);const e=f<.5?4*f*f*f:1-Math.pow(-2*f+2,3)/2;
+    wl.textContent=ph<6?`Sürüm yükleniyor  %${Math.round(e*100)}`:'Başlatılıyor…';drawWave(ph<6?e:1,t/1000)}
+}
+
+/* ---------- three.js world ---------- */
+const canvas=document.getElementById('world');const shadeEl=document.getElementById('shade');
+if(!window.THREE){document.getElementById('curtain').classList.add('off');(function l(t){mockTick(t);requestAnimationFrame(l)})(0);return}
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
+const scene=new THREE.Scene();
+const FOG=new THREE.Color('#c9785a');
+scene.fog=new THREE.Fog(FOG,90,430);
+const camera=new THREE.PerspectiveCamera(50,1,.5,1500);
+
+// seeded random
+let seed=20261127;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const rr=(a,b)=>a+(b-a)*rnd();
+
+// sky dome
+const sunDir=new THREE.Vector3(-0.55,0.16,-0.82).normalize();
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{sun:{value:sunDir},time:{value:0}},
+  vertexShader:`varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 v;uniform vec3 sun;uniform float time;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  void main(){float y=v.y;
+    vec3 top=vec3(.13,.08,.25),mid=vec3(.55,.26,.45),hor=vec3(1.,.55,.28),low=vec3(.85,.47,.36);
+    vec3 c=y>0.?mix(hor,mix(mid,top,smoothstep(.18,.75,y)),smoothstep(0.,.22,y)):mix(hor,low,smoothstep(0.,-.2,y));
+    float s=max(dot(v,sun),0.);c+=vec3(1.,.72,.38)*pow(s,24.)*1.4+vec3(1.,.55,.25)*pow(s,4.)*.35+vec3(1.,.95,.8)*pow(s,900.)*3.;
+    vec2 q=v.xz/(abs(v.y)+.25)*2.;float cl=n(q+time*.01)*.6+n(q*2.3-time*.015)*.4;
+    float band=smoothstep(.05,.35,y)*(1.-smoothstep(.45,.8,y));c=mix(c,c*vec3(.55,.42,.6)+vec3(.25,.12,.1)*pow(s,2.),smoothstep(.55,.85,cl)*band*.8);
+    gl_FragColor=vec4(c,1.);}`}));
+scene.add(sky);
+
+// lights
+const hemi=new THREE.HemisphereLight(0xc9a8ff,0x3a2418,.42);scene.add(hemi);
+const sunL=new THREE.DirectionalLight(0xffb070,1.55);sunL.position.copy(sunDir).multiplyScalar(300);scene.add(sunL);
+const fill=new THREE.DirectionalLight(0x8f7bff,.35);fill.position.set(80,60,120);scene.add(fill);
+
+// voxel builder
+const boxes=[],glows=[];
+const C=(hex)=>new THREE.Color(hex);
+const pal={grass:[C('#5d9a35'),C('#4f8a2c'),C('#6aa83c')],dirt:[C('#7a5634'),C('#6d4b2c')],stone:[C('#7a756e'),C('#6a655f'),C('#85807a')],
+  log:[C('#5a3d22')],leaf:[C('#3f7a2a'),C('#356b23'),C('#4c8a31')],wall:[C('#a59f95'),C('#968f86'),C('#b0aaa0')],roof:[C('#3a3050'),C('#2f2742')],
+  path:[C('#a99a7e')],ban:[C('#5b2f86')]};
+const pick=a=>a[(rnd()*a.length)|0];
+const occupied=new Set();const key=(x,y,z)=>x+','+y+','+z;
+function put(x,y,z,col){const k=key(x,y,z);if(occupied.has(k))return;occupied.add(k);boxes.push(x,y,z,col.r,col.g,col.b)}
+function glow(x,y,z){glows.push(x,y,z)}
+
+function island(cx,cy,cz,R,opt={}){
+  const tops=[];
+  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){
+    const d=Math.hypot(x,z)+Math.sin(x*.7+cz)*1.2+Math.cos(z*.6+cx)*1.2;
+    if(d>R)continue;
+    const k=1-d/R;const depth=Math.max(1,Math.round(k*k*R*1.5+rnd()*2));
+    const top=cy+(opt.flat?0:Math.round(Math.sin(x*.25+cx)*Math.cos(z*.3)*1.3*k));
+    put(cx+x,top,cz+z,pick(pal.grass));
+    for(let y=1;y<=depth;y++){const col=y<3?pick(pal.dirt):pick(pal.stone);
+      // only shell voxels to keep counts low
+      if(y===depth||y<3||d>R-2.2||rnd()<.04)put(cx+x,top-y,cz+z,col)}
+    tops.push([cx+x,top,cz+z,d]);
+  }
+  return tops;
+}
+function tree(x,y,z,h){
+  h=h||4+((rnd()*3)|0);
+  for(let i=1;i<=h;i++)put(x,y+i,z,pal.log[0]);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=h-1;dy<=h+2;dy++){
+    const r=Math.abs(dx)+Math.abs(dz)+(dy>h?(dy-h)*1.2:0);
+    if(r<=3.2&&!(dx===0&&dz===0&&dy<=h))if(rnd()>.08)put(x+dx,y+dy,z+dz,pick(pal.leaf))}
+}
+function tower(x0,y0,z0,w,h){
+  for(let y=1;y<=h;y++)for(let x=0;x<w;x++)for(let z=0;z<w;z++){
+    if(x===0||z===0||x===w-1||z===w-1){
+      const win=(y%4===2)&&((x===((w/2)|0)&&(z===0||z===w-1))||(z===((w/2)|0)&&(x===0||x===w-1)));
+      if(win){glow(x0+x,y0+y,z0+z);occupied.add(key(x0+x,y0+y,z0+z))}else put(x0+x,y0+y,z0+z,pick(pal.wall))}}
+  // crenels
+  for(let x=-1;x<=w;x++)for(let z=-1;z<=w;z++){if(x===-1||z===-1||x===w||z===w){put(x0+x,y0+h,z0+z,pick(pal.wall));if((x+z)%2===0)put(x0+x,y0+h+1,z0+z,pick(pal.wall))}}
+  // stepped roof
+  let lv=0;for(let s=Math.ceil(w/2)+1;s>=0;s--){const a=-1+lv,b=w-lv;for(let x=a;x<=b;x++)for(let z=a;z<=b;z++)if(x===a||z===a||x===b||z===b||s===0)put(x0+x,y0+h+2+lv*2,z0+z,pick(pal.roof)),put(x0+x,y0+h+3+lv*2,z0+z,pick(pal.roof));lv++;if(a>=b)break}
+  const top=y0+h+3+lv*2;for(let i=0;i<4;i++)put(x0+((w/2)|0),top+i,z0+((w/2)|0),pal.log[0]);
+  put(x0+((w/2)|0)+1,top+3,z0+((w/2)|0),pal.ban[0]);put(x0+((w/2)|0)+2,top+3,z0+((w/2)|0),pal.ban[0]);put(x0+((w/2)|0)+1,top+2,z0+((w/2)|0),pal.ban[0]);
+}
+function wall(x0,z0,x1,z1,y0,h){
+  const n=Math.max(Math.abs(x1-x0),Math.abs(z1-z0));
+  for(let i=0;i<=n;i++){const x=Math.round(x0+(x1-x0)*i/n),z=Math.round(z0+(z1-z0)*i/n);
+    for(let y=1;y<=h;y++){if(y===3&&i%5===2){glow(x,y0+y,z);occupied.add(key(x,y0+y,z))}else put(x,y0+y,z,pick(pal.wall))}
+    if(i%2===0)put(x,y0+h+1,z,pick(pal.wall))}
+}
+
+// main island with castle
+island(0,0,0,26,{flat:true});
+const W=11;
+wall(-W,-W,W,-W,0,6);wall(-W,W,W,W,0,6);wall(-W,-W,-W,W,0,6);wall(W,-W,W,W,0,6);
+[[-W-2,-W-2],[W-2,-W-2],[-W-2,W-2],[W-2,W-2]].forEach(([x,z])=>tower(x,0,z,5,13));
+tower(-5,0,-5,10,19);
+tower(-2,19,-2,4,8);
+// gate path + glow lamps
+for(let z=W+1;z<=25;z++)for(let x=-1;x<=1;x++){occupied.delete(key(x,0,z));put(x,0,z,pal.path[0])}
+for(let z=W+3;z<=24;z+=4){glow(-3,1,z);glow(3,1,z)}
+for(let i=0;i<16;i++){const a=rnd()*Math.PI*2,r=rr(15,23);tree(Math.round(Math.cos(a)*r),0,Math.round(Math.sin(a)*r))}
+
+// satellite islands
+const sats=[[-62,-6,-20,13],[58,4,-34,12],[48,-14,40,10],[-44,10,52,9],[-20,-22,-70,11],[86,-4,10,8],[-92,0,-56,9],[26,14,-90,8],[-70,-18,10,7],[110,8,-70,9]];
+sats.forEach(([x,y,z,r])=>{const tops=island(x,y,z,r);const nt=Math.max(1,(r/3)|0);for(let i=0;i<nt;i++){const t=tops[(rnd()*tops.length)|0];if(t[3]<r-3)tree(t[0],t[1],t[2])}});
+// small floating rocks
+for(let i=0;i<46;i++){const a=rnd()*Math.PI*2,r=rr(40,190),y=rr(-30,40);island(Math.round(Math.cos(a)*r),Math.round(y),Math.round(Math.sin(a)*r),Math.round(rr(1,3)))}
+// bridge from main to west island
+for(let x=-49;x<=-26;x++){put(x,0,-3,pal.path[0]);if(x%3===0){put(x,1,-4,pal.log[0]);put(x,1,-2,pal.log[0])}}
+
+function makeInstanced(arr,mat){
+  const n=arr.length/6,geo=new THREE.BoxGeometry(1,1,1);
+  const m=new THREE.InstancedMesh(geo,mat,n);const o=new THREE.Object3D();const c=new THREE.Color();
+  for(let i=0;i<n;i++){o.position.set(arr[i*6],arr[i*6+1],arr[i*6+2]);o.updateMatrix();m.setMatrixAt(i,o.matrix);
+    c.setRGB(arr[i*6+3],arr[i*6+4],arr[i*6+5]).convertSRGBToLinear();m.setColorAt(i,c)}
+  m.instanceMatrix.needsUpdate=true;return m;
+}
+const world=new THREE.Group();scene.add(world);
+world.add(makeInstanced(boxes,new THREE.MeshLambertMaterial()));
+{const n=glows.length/3,m=new THREE.InstancedMesh(new THREE.BoxGeometry(1.02,1.02,1.02),new THREE.MeshBasicMaterial({color:0xffc35a}),n),o=new THREE.Object3D();
+ for(let i=0;i<n;i++){o.position.set(glows[i*3],glows[i*3+1],glows[i*3+2]);o.updateMatrix();m.setMatrixAt(i,o.matrix)}world.add(m)}
+
+// soft glow sprites over lit windows
+function radialTex(inner,outer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,inner);gr.addColorStop(1,outer);g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+const glowTex=radialTex('rgba(255,200,110,1)','rgba(255,160,60,0)');
+{const pos=[];for(let i=0;i<glows.length;i+=3)pos.push(glows[i],glows[i+1],glows[i+2]);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ world.add(new THREE.Points(g,new THREE.PointsMaterial({size:5,map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.55,fog:true})))}
+
+// waterfall
+function streakTex(){const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#4f8fd8';g.fillRect(0,0,64,256);for(let i=0;i<70;i++){g.fillStyle=`rgba(${200+rnd()*55},${230+rnd()*25},255,${.25+rnd()*.5})`;g.fillRect((rnd()*64)|0,(rnd()*256)|0,2+((rnd()*3)|0),20+rnd()*60)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;return t}
+const wfTex=streakTex();wfTex.repeat.set(1,6);
+const fall=new THREE.Mesh(new THREE.BoxGeometry(5,120,1.5),new THREE.MeshBasicMaterial({map:wfTex,transparent:true,opacity:.88,fog:true}));
+fall.position.set(4,-58,26.2);world.add(fall);
+for(let x=2;x<=6;x++)put(x,0,25,C('#4f8fd8'));
+const mist=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:240},(_,i)=>i%3===0?4+rr(-6,6):i%3===1?rr(-118,-100):26+rr(-5,5)),3)),
+  new THREE.PointsMaterial({size:9,map:radialTex('rgba(255,255,255,.9)','rgba(255,255,255,0)'),transparent:true,depthWrite:false,opacity:.5}));
+world.add(mist);
+
+// light beam from the keep
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,2.4,520,16,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+  uniforms:{time:{value:0}},vertexShader:`varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 u;uniform float time;void main(){float a=(1.-u.y)*.9*(.75+.25*sin(time*1.5+u.y*12.));gl_FragColor=vec4(1.,.86,.55,a*.16);}`}));
+beam.position.set(0,300,0);world.add(beam);
+
+// cloud sea
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffe1d0,transparent:true,opacity:.7,emissive:0x5a2e3c,emissiveIntensity:.3});
+const clouds=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),cloudMat,420);const cloudData=[];
+{const o=new THREE.Object3D();for(let i=0;i<420;i++){const a=rnd()*Math.PI*2,r=Math.sqrt(rnd())*330;
+  const d={x:Math.cos(a)*r,y:rr(-82,-58),z:Math.sin(a)*r,sx:rr(14,40),sy:rr(3,8),sz:rr(10,30),v:rr(.6,1.4)};cloudData.push(d);
+  o.position.set(d.x,d.y,d.z);o.scale.set(d.sx,d.sy,d.sz);o.updateMatrix();clouds.setMatrixAt(i,o.matrix)}}
+scene.add(clouds);
+// higher thin clouds
+const hiClouds=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffd9c8,transparent:true,opacity:.5,emissive:0x7a4048,emissiveIntensity:.5}),40);
+{const o=new THREE.Object3D();for(let i=0;i<40;i++){o.position.set(rr(-300,300),rr(55,95),rr(-320,120));o.scale.set(rr(20,60),rr(2,4),rr(12,30));o.updateMatrix();hiClouds.setMatrixAt(i,o.matrix)}}
+scene.add(hiClouds);
+
+// embers / fireflies
+const EMB=reduce?150:700;const ep=new Float32Array(EMB*3),es=new Float32Array(EMB);
+for(let i=0;i<EMB;i++){ep[i*3]=rr(-120,120);ep[i*3+1]=rr(-40,90);ep[i*3+2]=rr(-120,120);es[i]=rr(.4,1.6)}
+const embGeo=new THREE.BufferGeometry();embGeo.setAttribute('position',new THREE.BufferAttribute(ep,3));
+const embers=new THREE.Points(embGeo,new THREE.PointsMaterial({size:1.6,map:radialTex('rgba(255,225,140,1)','rgba(255,170,60,0)'),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.9}));
+scene.add(embers);
+
+// camera path (one key per section, last two frame the outro)
+const P=(x,y,z)=>new THREE.Vector3(x,y,z);
+const camPath=new THREE.CatmullRomCurve3([P(96,40,132),P(58,26,74),P(-30,14,58),P(-74,34,-6),P(-36,70,-80),P(30,38,-64),P(0,30,150)],false,'catmullrom',.4);
+const lookPath=new THREE.CatmullRomCurve3([P(-4,16,0),P(-10,16,0),P(4,-6,26),P(-20,6,0),P(0,6,0),P(0,20,0),P(0,22,0)],false,'catmullrom',.4);
+
+let W0=0,H0=0;
+function resize(){const w=innerWidth,h=innerHeight;if(w===W0&&h===H0)return;W0=w;H0=h;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.fov=w<700?62:50;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+let target=0,prog=0,mx=0,my=0,smx=0,smy=0;
+const readScroll=()=>{const max=document.documentElement.scrollHeight-innerHeight;target=max>0?Math.min(1,Math.max(0,scrollY/max)):0};
+addEventListener('scroll',readScroll,{passive:true});readScroll();prog=target;
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+
+const start=performance.now();const intro=reduce?0:3200;
+const camPos=new THREE.Vector3(),look=new THREE.Vector3(),tmp=new THREE.Vector3();
+let last=start,visible=true;
+document.addEventListener('visibilitychange',()=>{visible=!document.hidden;if(visible){last=performance.now();requestAnimationFrame(frame)}});
+requestAnimationFrame(()=>document.getElementById('curtain').classList.add('off'));
+
+function frame(now){
+  if(!visible)return;
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-start)/1000;
+  prog+=(target-prog)*(reduce?1:1-Math.pow(.0015,dt));
+  smx+=(mx-smx)*Math.min(1,dt*2.5);smy+=(my-smy)*Math.min(1,dt*2.5);
+  const p=Math.min(.999,Math.max(0,prog));
+  camPath.getPoint(p,camPos);lookPath.getPoint(p,look);
+  // intro: start high and far, settle into the path
+  if(intro){const k=Math.min(1,(now-start)/intro),e=1-Math.pow(1-k,3);tmp.set(170,120,260);camPos.lerp(tmp,1-e)}
+  if(!reduce){camPos.x+=Math.sin(t*.13)*3+smx*10;camPos.y+=Math.sin(t*.21)*1.5-smy*6}
+  camera.position.copy(camPos);camera.lookAt(look);
+  if(!reduce){
+    wfTex.offset.y=(wfTex.offset.y+dt*1.6)%1;
+    sky.material.uniforms.time.value=t;beam.material.uniforms.time.value=t;
+    const a=embGeo.attributes.position.array;
+    for(let i=0;i<EMB;i++){a[i*3+1]+=es[i]*dt*2.2;a[i*3]+=Math.sin(t*.6+i)*dt*.8;if(a[i*3+1]>95)a[i*3+1]=-40}
+    embGeo.attributes.position.needsUpdate=true;
+    world.position.y=Math.sin(t*.4)*.6;
+    const o=frame._o||(frame._o=new THREE.Object3D());
+    for(let i=0;i<cloudData.length;i+=1){const d=cloudData[i];d.x+=d.v*dt*2;if(d.x>340)d.x=-340;o.position.set(d.x,d.y,d.z);o.scale.set(d.sx,d.sy,d.sz);o.updateMatrix();clouds.setMatrixAt(i,o.matrix)}
+    clouds.instanceMatrix.needsUpdate=true;
+  }
+  shadeEl.style.opacity=String(1-Math.min(1,scrollY/(innerHeight*.9))*.6);
+  renderer.render(scene,camera);
+  mockTick(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
